@@ -20,9 +20,9 @@ In this case, the CV grid confirms the data rewards sparsity: l1_ratio = 1.0 (pu
 
 ## 📊 Dataset
 
-- **1,500 hot stamping cycles** captured from the press PLC, furnace SCADA, and inline tensile testing records
+- **1,741 hot stamping cycles** captured from the press PLC, furnace SCADA, and inline tensile testing records — spanning three production shifts and two steel grade changeovers
 - **Target:** `tensile_strength_mpa` — part tensile strength after press hardening (MPa, continuous)
-- **Range:** 602.9 – 1,399.2 MPa  |  **Mean:** 989.6 MPa  |  **Spec:** ≥ 900 MPa  |  **In-spec:** 74.9%
+- **Range:** 591.5 – 1,417.6 MPa  |  **Mean:** 991.0 MPa  |  **Spec:** ≥ 900 MPa  |  **In-spec:** 75.1%
 - **Steel grades:** Usibor 1500 MPa class (mean 1,052.6 MPa) · Ductibor 500 MPa class (mean 986.2 MPa) · MBorian 700 MPa class (mean 931.4 MPa)
 
 | Column | Type | Description |
@@ -83,13 +83,13 @@ Two hyperparameters are selected jointly: **α** (overall penalty strength) and 
 
 | Metric | ElasticNet | Ridge | Lasso | Operational Meaning |
 |---|---|---|---|---|
-| **R²** | **0.968** | 0.968 | 0.968 | 96.8% of tensile variance explained — all three converge |
-| **RMSE** | **24.16 MPa** | 24.3 MPa | 24.3 MPa | 2.7% relative error on 900 MPa spec — tight enough for recipe guidance |
-| **MAE** | **19.00 MPa** | 19.1 MPa | 19.0 MPa | Median absolute miss — adequate for process decision support |
-| **Features active** | **11/12** | 12/12 | 11/12 | ElasticNet and Lasso zero entry temp; Ridge keeps it |
-| **Train / Test** | **1,200 / 300 cycles** | — | — | 80/20 split, `random_state=42` |
+| **R²** | **0.893** | 0.891 | 0.893 | 89.3% of tensile variance explained — realistic ceiling under multi-shift process variability |
+| **RMSE** | **43.24 MPa** | 44.1 MPa | 43.3 MPa | 4.4% relative error on 900 MPa spec — adequate for recipe classification and process window guidance |
+| **MAE** | **34.64 MPa** | 35.2 MPa | 34.7 MPa | Median absolute miss across 349 test cycles |
+| **Features active** | **10/12** | 12/12 | 10/12 | ElasticNet and Lasso zero entry temp and dwell time; Ridge keeps all |
+| **Train / Test** | **1,392 / 349 cycles** | — | — | 80/20 split, `random_state=42` |
 
-All three regularisations converge on accuracy. **The value of ElasticNet is not higher R² — it is that the framework selected the correct penalty automatically.** Ridge would have kept `furnace_entry_temp_c` active with a small misleading coefficient. ElasticNet zeroed it and told the truth.
+All three regularisations converge on accuracy within margin. **The value of ElasticNet is not higher R² — it is that the framework selected the correct penalty automatically.** Ridge would have kept `furnace_entry_temp_c` and `dwell_time_s` active with small misleading coefficients. ElasticNet zeroed both and told the truth.
 
 ---
 
@@ -97,20 +97,20 @@ All three regularisations converge on accuracy. **The value of ElasticNet is not
 
 | Feature | Coefficient | Direction | Metallurgical Interpretation |
 |---|---|---|---|
-| `press_force_kn` | +114.46 | ↑ Increases strength | Dominant driver — forming pressure determines martensite transformation completeness |
-| `steel_grade` | −49.60 | ↓ Reduces strength | Grade encoding: Grade 3 (MBorian) < Grade 2 (Ductibor) < Grade 1 (Usibor) by design |
-| `die_temp_c` | −27.66 | ↓ Reduces strength | Hotter die slows quench — reduces martensite fraction — primary operator adjustment lever |
-| `blank_thickness_mm` | −11.68 | ↓ Reduces strength | Thicker blanks cool more slowly — lower quench rate — lower martensite content |
-| `active_cooling` | +6.69 | ↑ Increases strength | Water-cooled die enforces faster quench — direct strength gain |
-| `furnace_exit_temp_c` | +6.38 | ↑ Increases strength | Higher austenising temperature → more complete transformation potential |
-| `transfer_time_s` | −2.67 | ↓ Reduces strength | Longer transfer = more cooling before die close = less martensite |
-| `cooling_flow_l_min` | +2.60 | ↑ Increases strength | Higher flow rate → faster heat extraction → stronger part |
-| `cooling_pressure_bar` | +1.31 | ↑ Increases strength | Pressure ensures flow uniformity across die channels |
-| `press_speed_mm_s` | +0.27 | ↑ Increases strength | Faster closure reduces cooling time in open air before quench |
-| `dwell_time_s` | −0.08 | ↓ Reduces strength | Minimal — longer dwell can allow slight tempering if die temp is high |
-| `furnace_entry_temp_c` | **0.000** | — | **Zeroed by ElasticNet** — fully redundant with furnace_exit_temp_c (r = 0.95) |
+| `press_force_kn` | +113.87 | ↑ Increases strength | Dominant driver — forming pressure determines martensite transformation completeness |
+| `steel_grade` | −48.27 | ↓ Reduces strength | Grade encoding: Grade 3 (MBorian) < Grade 2 (Ductibor) < Grade 1 (Usibor) by design |
+| `die_temp_c` | −27.22 | ↓ Reduces strength | Hotter die slows quench — reduces martensite fraction — primary operator adjustment lever |
+| `blank_thickness_mm` | −10.65 | ↓ Reduces strength | Thicker blanks cool more slowly — lower quench rate — lower martensite content |
+| `active_cooling` | +6.68 | ↑ Increases strength | Water-cooled die enforces faster quench — direct strength gain |
+| `furnace_exit_temp_c` | +7.22 | ↑ Increases strength | Higher austenising temperature → more complete transformation potential |
+| `transfer_time_s` | −3.22 | ↓ Reduces strength | Longer transfer = more cooling before die close = less martensite |
+| `cooling_flow_l_min` | +3.18 | ↑ Increases strength | Higher flow rate → faster heat extraction → stronger part |
+| `cooling_pressure_bar` | +1.75 | ↑ Increases strength | Pressure ensures flow uniformity across die channels |
+| `press_speed_mm_s` | +0.57 | ↑ Increases strength | Faster closure reduces cooling time in open air before quench |
+| `furnace_entry_temp_c` | **0.000** | — | **Zeroed by ElasticNet** — fully redundant with furnace_exit_temp_c (r = 0.92) |
+| `dwell_time_s` | **0.000** | — | **Zeroed by ElasticNet** — at observed operating range (3–20 s), dwell variation does not produce measurable tensile differences once die temperature and cooling configuration are controlled |
 
-The zeroed feature is not a bad sensor — it is a redundant one. Monitoring `furnace_entry_temp_c` in real-time adds nothing to the prediction once `furnace_exit_temp_c` is known.
+Two features zeroed, not one. `furnace_entry_temp_c` is a redundant sensor; `dwell_time_s` is a non-contributing parameter at the operational window captured in this dataset. ElasticNet eliminated both without being told which one was the problem.
 
 ---
 
@@ -133,12 +133,12 @@ The 2D response surface (Press Force × Die Temperature for Usibor with active c
 ```
 ElasticNet_Hot_Stamping/
 ├── 11_ElasticNet_Hot_Stamping.ipynb   ← Notebook (no outputs)
-├── hot_stamping_data.csv               ← 250-row sample dataset (GitHub public)
+├── hot_stamping_data.csv               ← Complete dataset (1,741 cycles)
 ├── README.md
 └── requirements.txt
 ```
 
-> 📦 **Full Project Pack** — complete dataset (1,500 records), notebook with full outputs, presentation deck (PPTX), and `app.py` tensile strength simulator available on [Gumroad](https://lozanolsa.gumroad.com).
+> ✅ **This project is completely free.** Full dataset (1,741 cycles) and simulator included. If this helped you, check out the rest of the portfolio at [lozanolsa.gumroad.com](https://lozanolsa.gumroad.com).
 
 ---
 
@@ -160,7 +160,7 @@ jupyter notebook 11_ElasticNet_Hot_Stamping.ipynb
 
 2. **A zeroed coefficient is a process insight.** `furnace_entry_temp_c` eliminated means the entry thermocouple adds zero predictive value once exit temperature is known. This is not a data quality finding — it is an instrumentation decision. If the sensor is expensive to maintain, the model just justified decommissioning it.
 
-3. **All three regularisations converging on R² = 0.968 confirms strong signal.** When OLS, Ridge, Lasso, and ElasticNet agree on accuracy, the dominant relationships are real and robust. The regularisation methods are not fighting over noise — they are all finding the same strong signal underneath. That is a process worth trusting.
+3. **R² = 0.893 under multi-shift variability is operationally useful.** Hot stamping across three production shifts, two steel grade changeovers, and real thermocouple drift does not produce laboratory-clean data. An R² of 0.893 means the model explains the large majority of tensile variance while honestly reflecting the remaining process scatter — which no recipe can fully eliminate.
 
 4. **Press force dominates because physics dominates.** A coefficient of +114 MPa/σ on press_force_kn is not a modelling artefact — it reflects the metallurgical reality that forming pressure determines martensite transformation completeness. When a model's hierarchy matches first-principles engineering, the model is doing its job.
 
